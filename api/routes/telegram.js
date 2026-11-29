@@ -166,9 +166,6 @@ router.post('/', async (req, res) => {
         return res.sendStatus(403);
     }
 
-    // Always respond 200 immediately so Telegram doesn't retry
-    res.sendStatus(200);
-
     const update = req.body;
     try {
         if (update.message) {
@@ -179,6 +176,8 @@ router.post('/', async (req, res) => {
     } catch (err) {
         console.error('Telegram handler error:', err);
     }
+
+    res.sendStatus(200);
 });
 
 module.exports = router;
