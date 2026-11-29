@@ -22,9 +22,10 @@ async function fetchGist(gistId) {
 async function appendTrackToGist(gistId, track) {
     const current = await fetchGist(gistId);
     const tracklist = Array.isArray(current.tracklist) ? current.tracklist : [];
-    const artists = Array.isArray(track.artists)
+    const artistArray = Array.isArray(track.artists)
         ? track.artists
         : track.artists.split(', ').map(a => a.trim()).filter(Boolean);
+    const artists = artistArray.length === 1 ? artistArray[0] : artistArray;
     tracklist.push({ title: track.title, artists });
 
     const updated = { ...current, tracklist };
