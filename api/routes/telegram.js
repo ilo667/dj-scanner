@@ -3,6 +3,9 @@ const router = express.Router();
 const { sendMessage, editMessageText, answerCallbackQuery } = require('../../utils/telegram-api');
 const { detectSource, extractVideoId, fetchYouTubeTrack, fetchSpotifyOEmbed, extractFromText } = require('../../utils/extract-track');
 const { appendTrackToGist } = require('../../utils/gist');
+const { separateArtists } = require('../../utils/parser');
+const { checkArtists } = require('../../utils/artists-check');
+const { formatArtists } = require('../../utils/format-artists');
 
 const WELCOME = 'Привіт! 🖤 Надсилай треки, які хочеш рекомендувати для плейлиста "ХОВАНКА рекомендує". Можеш надіслати посилання на Spotify, YouTube Music, YouTube або написати назву артиста та треку.';
 const CONFIRM = 'Дякуємо за рекомендацію! 🖤 Твій трек надіслано на модерацію.';
@@ -99,6 +102,20 @@ async function handleMessage(msg) {
         console.error('Missing TELEGRAM_ADMIN_ID or GIST_ID');
         await sendMessage(chatId, 'Сервіс тимчасово недоступний. Спробуй пізніше.');
         return;
+    }
+
+    const artistList = separateArtists(track.artists);
+    try {
+        const checkResult = await checkArtists(artistList);
+        const formatted = formatArtists(artistList, checkResult);
+        const banned = formatted.filter(a => a.blacklisted).map(a => a.name);
+        if (banned.length > 0) {
+            const names = banned.join(', ');
+            await sendMessage(chatId, `На жаль, ${names} є небажаним артистом для плейлиста "ХОВАНКА рекомендує". Рекомендацію не прийнято.`);
+            return;
+        }
+    } catch (err) {
+        console.error('Ban check error:', err.message);
     }
 
     const adminText = buildAdminText({ ...track, from: msg.from, source, url: text });
