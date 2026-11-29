@@ -41,4 +41,4 @@ async function appendTrackToGist(gistId, track) {
     }
 }
 
-module.exports = { fetchGist, appendTrackToGist };
+module.exports = { appendTrackToGist };
