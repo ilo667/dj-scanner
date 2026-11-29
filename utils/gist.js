@@ -1,0 +1,41 @@
+const GIST_API = 'https://api.github.com/gists';
+const FILENAME = 'khovanka-playlist.json';
+
+function authHeaders() {
+    return {
+        'Authorization': `Bearer ${process.env.GITHUB_TOKEN}`,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json',
+    };
+}
+
+async function fetchGist(gistId) {
+    const res = await fetch(`${GIST_API}/${gistId}`, { headers: authHeaders() });
+    if (!res.ok) throw new Error(`Failed to fetch Gist: ${res.status}`);
+    const data = await res.json();
+    const raw = data.files?.[FILENAME]?.content;
+    if (!raw) throw new Error(`File ${FILENAME} not found in Gist`);
+    return JSON.parse(raw);
+}
+
+async function appendTrackToGist(gistId, track) {
+    const current = await fetchGist(gistId);
+    const tracklist = Array.isArray(current.tracklist) ? current.tracklist : [];
+    tracklist.push({ title: track.title, artists: track.artists });
+
+    const updated = { ...current, tracklist };
+    const res = await fetch(`${GIST_API}/${gistId}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({
+            files: { [FILENAME]: { content: JSON.stringify(updated, null, 2) } },
+        }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(`Failed to update Gist: ${res.status} ${err.message || ''}`);
+    }
+}
+
+module.exports = { fetchGist, appendTrackToGist };
