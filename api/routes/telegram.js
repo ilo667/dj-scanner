@@ -7,7 +7,7 @@ const { separateArtists } = require('../../utils/parser');
 const { checkArtists } = require('../../utils/artists-check');
 const { formatArtists } = require('../../utils/format-artists');
 
-const WELCOME = 'Привіт! 🖤 Надсилай треки, які хочеш рекомендувати для плейлиста "ХОВАНКА рекомендує". Можеш надіслати посилання на Spotify, YouTube Music, YouTube або написати назву артиста та треку.';
+const WELCOME = 'Привіт! 🖤 Надсилай треки, які хочеш рекомендувати для плейлиста "ХОВАНКА рекомендує". Надсилай по одному треку в повідомленні — посилання на Spotify, YouTube Music, YouTube або у форматі: Артист — Назва треку.';
 const CONFIRM = 'Дякуємо за рекомендацію! 🖤 Твій трек надіслано на модерацію.';
 const ASK_FORMAT = 'Будь ласка, надішли трек у форматі: Артист — Назва треку';
 
