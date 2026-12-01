@@ -46,9 +46,57 @@ function moderationKeyboard() {
     };
 }
 
+async function submitTrack(chatId, track, from, source, url) {
+    const adminId = process.env.TELEGRAM_ADMIN_ID;
+    const gistId = process.env.GIST_ID;
+
+    if (!adminId || !gistId) {
+        console.error('Missing TELEGRAM_ADMIN_ID or GIST_ID');
+        await sendMessage(chatId, 'Сервіс тимчасово недоступний. Спробуй пізніше.');
+        return false;
+    }
+
+    const artistList = separateArtists(track.artists);
+    try {
+        const checkResult = await checkArtists(artistList);
+        const formatted = formatArtists(artistList, checkResult);
+        const banned = formatted.filter(a => a.blacklisted).map(a => a.name);
+        if (banned.length > 0) {
+            const names = banned.join(', ');
+            await sendMessage(chatId, `На жаль, ${names} є небажаним артистом для плейлиста "ХОВАНКА рекомендує". Рекомендацію не прийнято.`);
+            return false;
+        }
+    } catch (err) {
+        console.error('Ban check error:', err.message);
+    }
+
+    const adminText = buildAdminText({ ...track, from, source, url });
+    try {
+        await sendMessage(adminId, adminText, { reply_markup: moderationKeyboard() });
+    } catch (err) {
+        console.error('Failed to notify admin:', err.message);
+        await sendMessage(chatId, 'Сервіс тимчасово недоступний. Спробуй пізніше.');
+        return false;
+    }
+
+    return true;
+}
+
 async function handleMessage(msg) {
     const chatId = msg.chat.id;
     const text = (msg.text || '').trim();
+
+    if (msg.audio) {
+        const performer = (msg.audio.performer || '').trim();
+        const title = (msg.audio.title || '').trim();
+        if (!performer || !title) {
+            await sendMessage(chatId, 'Не вдалося визначити артиста або назву треку з файлу. ' + ASK_FORMAT);
+            return;
+        }
+        const sent = await submitTrack(chatId, { artists: performer, title }, msg.from, 'Аудіофайл', '—');
+        if (sent) await sendMessage(chatId, CONFIRM);
+        return;
+    }
 
     if (!text) return;
 
@@ -95,40 +143,8 @@ async function handleMessage(msg) {
         }
     }
 
-    const adminId = process.env.TELEGRAM_ADMIN_ID;
-    const gistId = process.env.GIST_ID;
-
-    if (!adminId || !gistId) {
-        console.error('Missing TELEGRAM_ADMIN_ID or GIST_ID');
-        await sendMessage(chatId, 'Сервіс тимчасово недоступний. Спробуй пізніше.');
-        return;
-    }
-
-    const artistList = separateArtists(track.artists);
-    try {
-        const checkResult = await checkArtists(artistList);
-        const formatted = formatArtists(artistList, checkResult);
-        const banned = formatted.filter(a => a.blacklisted).map(a => a.name);
-        if (banned.length > 0) {
-            const names = banned.join(', ');
-            await sendMessage(chatId, `На жаль, ${names} є небажаним артистом для плейлиста "ХОВАНКА рекомендує". Рекомендацію не прийнято.`);
-            return;
-        }
-    } catch (err) {
-        console.error('Ban check error:', err.message);
-    }
-
-    const adminText = buildAdminText({ ...track, from: msg.from, source, url: text });
-
-    try {
-        await sendMessage(adminId, adminText, { reply_markup: moderationKeyboard() });
-    } catch (err) {
-        console.error('Failed to notify admin:', err.message);
-        await sendMessage(chatId, 'Сервіс тимчасово недоступний. Спробуй пізніше.');
-        return;
-    }
-
-    await sendMessage(chatId, CONFIRM);
+    const sent = await submitTrack(chatId, track, msg.from, source, text);
+    if (sent) await sendMessage(chatId, CONFIRM);
 }
 
 async function handleCallback(cbq) {
