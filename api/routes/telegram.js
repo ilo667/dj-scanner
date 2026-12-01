@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { sendMessage, editMessageText, answerCallbackQuery } = require('../../utils/telegram-api');
-const { detectSource, extractVideoId, fetchYouTubeTrack, fetchSpotifyOEmbed, extractFromText } = require('../../utils/extract-track');
+const { detectSource, extractVideoId, fetchYouTubeTrack, fetchSpotifyMeta, extractFromText } = require('../../utils/extract-track');
 const { appendTrackToGist } = require('../../utils/gist');
 const { separateArtists } = require('../../utils/parser');
 const { checkArtists } = require('../../utils/artists-check');
@@ -78,15 +78,15 @@ async function handleMessage(msg) {
             return;
         }
     } else if (source === 'Spotify') {
-        let spotifyData = null;
         try {
-            spotifyData = await fetchSpotifyOEmbed(text);
+            track = await fetchSpotifyMeta(text);
         } catch (err) {
-            console.error('Spotify oEmbed error:', err.message);
+            console.error('Spotify fetch error:', err.message);
         }
-        const hint = spotifyData?.title ? ` Ми знайшли трек «${spotifyData.title}». Будь ласка, надішли у форматі: Артист — ${spotifyData.title}` : ` ${ASK_FORMAT}`;
-        await sendMessage(chatId, 'Для Spotify потрібно вказати артиста вручну.' + hint);
-        return;
+        if (!track) {
+            await sendMessage(chatId, ASK_FORMAT);
+            return;
+        }
     } else {
         track = extractFromText(text);
         if (!track) {

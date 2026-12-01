@@ -69,12 +69,22 @@ async function fetchYouTubeTrack(videoId) {
     return { artists, title: cleanTitle };
 }
 
-async function fetchSpotifyOEmbed(url) {
-    const oembedUrl = `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`;
-    const res = await fetch(oembedUrl);
+async function fetchSpotifyMeta(url) {
+    const res = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+    });
     if (!res.ok) return null;
-    const data = await res.json();
-    return data.title ? { title: data.title } : null;
+    const html = await res.text();
+
+    const titleMatch = html.match(/<meta property="og:title" content="([^"]+)"/);
+    const descMatch = html.match(/<meta property="og:description" content="([^"]+)"/);
+    if (!titleMatch || !descMatch) return null;
+
+    const decode = s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+    const title = decode(titleMatch[1]);
+    const artists = decode(descMatch[1].split(' · ')[0]);
+
+    return { artists, title };
 }
 
 function extractFromText(text) {
@@ -84,4 +94,4 @@ function extractFromText(text) {
     return { artists: match[1].trim(), title: match[2].trim() };
 }
 
-module.exports = { detectSource, extractVideoId, fetchYouTubeTrack, fetchSpotifyOEmbed, extractFromText };
+module.exports = { detectSource, extractVideoId, fetchYouTubeTrack, fetchSpotifyMeta, extractFromText };
