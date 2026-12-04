@@ -1,5 +1,5 @@
 const GIST_API = 'https://api.github.com/gists';
-const FILENAME = 'khovanka-playlist.json';
+const DEFAULT_FILENAME = 'khovanka-playlist.json';
 
 function authHeaders() {
     return {
@@ -10,17 +10,17 @@ function authHeaders() {
     };
 }
 
-async function fetchGist(gistId) {
+async function fetchGist(gistId, filename) {
     const res = await fetch(`${GIST_API}/${gistId}`, { headers: authHeaders() });
     if (!res.ok) throw new Error(`Failed to fetch Gist: ${res.status}`);
     const data = await res.json();
-    const raw = data.files?.[FILENAME]?.content;
-    if (!raw) throw new Error(`File ${FILENAME} not found in Gist`);
+    const raw = data.files?.[filename]?.content;
+    if (!raw) throw new Error(`File ${filename} not found in Gist`);
     return JSON.parse(raw);
 }
 
-async function appendTrackToGist(gistId, track) {
-    const current = await fetchGist(gistId);
+async function appendTrackToGist(gistId, track, filename = DEFAULT_FILENAME) {
+    const current = await fetchGist(gistId, filename);
     const tracklist = Array.isArray(current.tracklist) ? current.tracklist : [];
     const artistArray = Array.isArray(track.artists)
         ? track.artists
@@ -33,7 +33,7 @@ async function appendTrackToGist(gistId, track) {
         method: 'PATCH',
         headers: authHeaders(),
         body: JSON.stringify({
-            files: { [FILENAME]: { content: JSON.stringify(updated, null, 2) } },
+            files: { [filename]: { content: JSON.stringify(updated, null, 2) } },
         }),
     });
     if (!res.ok) {

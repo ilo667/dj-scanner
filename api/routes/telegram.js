@@ -46,12 +46,32 @@ function moderationKeyboard() {
     };
 }
 
+function getPlaylists() {
+    return [
+        {
+            name: process.env.GIST_NAME || 'Плейліст 1',
+            id: process.env.GIST_ID,
+            filename: process.env.GIST_FILENAME || 'khovanka-playlist.json',
+        },
+        process.env.GIST_2_ID && {
+            name: process.env.GIST_2_NAME || 'Плейліст 2',
+            id: process.env.GIST_2_ID,
+            filename: process.env.GIST_2_FILENAME || 'khovanka-playlist.json',
+        },
+    ].filter(Boolean);
+}
+
+function playlistKeyboard() {
+    return {
+        inline_keyboard: [getPlaylists().map((p, i) => ({ text: `🎧 ${p.name}`, callback_data: `write:${i}` }))],
+    };
+}
+
 async function submitTrack(chatId, track, from, source, url) {
     const adminId = process.env.TELEGRAM_ADMIN_ID;
-    const gistId = process.env.GIST_ID;
 
-    if (!adminId || !gistId) {
-        console.error('Missing TELEGRAM_ADMIN_ID or GIST_ID');
+    if (!adminId) {
+        console.error('Missing TELEGRAM_ADMIN_ID');
         await sendMessage(chatId, 'Сервіс тимчасово недоступний. Спробуй пізніше.');
         return false;
     }
@@ -149,7 +169,6 @@ async function handleMessage(msg) {
 
 async function handleCallback(cbq) {
     const adminId = process.env.TELEGRAM_ADMIN_ID;
-    const gistId = process.env.GIST_ID;
     const callerId = String(cbq.from.id);
 
     if (callerId !== String(adminId)) {
@@ -181,14 +200,27 @@ async function handleCallback(cbq) {
             await answerCallbackQuery(cbq.id, 'Не вдалося прочитати дані треку', true);
             return;
         }
+        await editMessageText(chatId, messageId, cbq.message.text + '\n\nОберіть плейліст:', playlistKeyboard());
+        await answerCallbackQuery(cbq.id, '');
+    }
+
+    if (action.startsWith('write:')) {
+        const idx = parseInt(action.slice(6), 10);
+        const playlist = getPlaylists()[idx];
+        if (!playlist) {
+            await answerCallbackQuery(cbq.id, 'Невідомий плейліст', true);
+            return;
+        }
         try {
-            await appendTrackToGist(gistId, track);
+            await appendTrackToGist(playlist.id, track, playlist.filename);
         } catch (err) {
             console.error('Gist update failed:', err.message);
             await answerCallbackQuery(cbq.id, 'Помилка оновлення Gist. Спробуй ще раз.', true);
             return;
         }
-        await editMessageText(chatId, messageId, cbq.message.text + '\n\n✅ Рекомендацію підтверджено та додано до списку синхронізації.', noKeyboard);
+        const finalText = cbq.message.text.replace('\n\nОберіть плейліст:', '')
+            + '\n\n✅ Рекомендацію підтверджено та додано до списку синхронізації.';
+        await editMessageText(chatId, messageId, finalText, noKeyboard);
         await answerCallbackQuery(cbq.id, 'Підтверджено');
     }
 }
