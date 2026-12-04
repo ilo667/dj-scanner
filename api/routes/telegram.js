@@ -200,7 +200,7 @@ async function handleCallback(cbq) {
             await answerCallbackQuery(cbq.id, 'Не вдалося прочитати дані треку', true);
             return;
         }
-        await editMessageText(chatId, messageId, cbq.message.text + '\n\nОберіть плейліст:', playlistKeyboard());
+        await editMessageText(chatId, messageId, cbq.message.text + '\n\nОберіть плейліст:', { reply_markup: playlistKeyboard() });
         await answerCallbackQuery(cbq.id, '');
     }
 
